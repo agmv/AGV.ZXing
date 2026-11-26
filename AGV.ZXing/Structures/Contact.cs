@@ -9,7 +9,7 @@ using System;
 namespace AGV.ZXing.Structures
 {
 
-    [OSStructure(Description = "Defines a this to be shared as a QR code")]
+    [OSStructure(Description = "Defines a contact to be shared as a QR code")]
     public struct Contact
     {
         [OSStructureField(IsMandatory = true, Description = "Formated name", Length = 100)]

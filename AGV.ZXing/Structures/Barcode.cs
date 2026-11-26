@@ -19,7 +19,7 @@ namespace AGV.ZXing.Structures
         [OSStructureField(Description = "Metadata associated with the decoded barcode")]
         public IEnumerable<Metadata> Metadata { get; set; } = [];
 
-        [OSStructureField(DataType = OSDataType.BinaryData, Description = "Original image with a bounding rectangle on the detected barcode")]
+        [OSStructureField(DataType = OSDataType.BinaryData, Description = "Original image, as a PNG, with marks drawn on the detected barcode. Only set when the detection image was requested and the position of the barcode could be determined.")]
         public byte[]? DetectedBarcode { get; set; } = null;
 
         public Barcode(Barcode b) : this()
