@@ -6,6 +6,7 @@ using SixLabors.ImageSharp;
 using SixLabors.ImageSharp.PixelFormats;
 using SixLabors.ImageSharp.Processing;
 using SixLabors.Fonts;
+using SixLabors.ImageSharp.Drawing;
 using SixLabors.ImageSharp.Drawing.Processing;
 using AGV.ZXing.Structures;
 using ZXing.Datamatrix.Encoder;
@@ -229,7 +230,9 @@ namespace AGV.ZXing
                     };
                     var h = image.Height + 4;
                     var w = image.Width;
-                    image.Mutate(x => x.Resize(o).DrawText(contents, font, Color.Black, new PointF(w / 2 - TextMeasurer.MeasureSize(contents, new(font) { }).Width / 2, h)));
+                    var textWidth = TextMeasurer.Measure(contents, new TextOptions(font)).Bounds.Width;
+                    var textOptions = new RichTextOptions(font) { Origin = new PointF(w / 2 - textWidth / 2, h) };
+                    image.Mutate(x => x.Resize(o).Paint(canvas => canvas.DrawText(textOptions, contents, Brushes.Solid(Color.Black), null)));
                 }
             }
 
@@ -345,10 +348,10 @@ namespace AGV.ZXing
                 switch (points.Count)
                 {
                     case 2:
-                        img.Mutate(x => x.DrawLine(pen, [.. points]));
+                        img.Mutate(x => x.Paint(canvas => canvas.DrawLine(pen, [.. points])));
                         break;
                     case 4:
-                        img.Mutate(x => x.DrawPolygon(pen, [.. points]));
+                        img.Mutate(x => x.Paint(canvas => canvas.Draw(pen, new Polygon([.. points]))));
                         break;
                     default:
                         if (points.Count % 2 == 0)
@@ -358,7 +361,7 @@ namespace AGV.ZXing
                                 var p = new PointF[] {
                                     points[i], points[i+1]//, points[i+2], points[i+3]
                                 };
-                                img.Mutate(x => x.DrawPolygon(pen, p));
+                                img.Mutate(x => x.Paint(canvas => canvas.DrawLine(pen, p)));
                             }
                         }
                         break;
