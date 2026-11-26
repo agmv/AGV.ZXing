@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using SkiaSharp;
 
@@ -83,6 +84,34 @@ namespace AGV.ZXing.Tests
 #if DEBUG
             File.WriteAllBytes("output/decoded/detection_qrcode.png", marks);
 #endif
+        }
+
+        // Regression test: the QR helpers used to pass the output format in the wrong parameter, so they always produced PNG.
+        [Test(Description = "QR code helpers honor the requested output format")]
+        [TestCase("gif", "GIF8")]
+        [TestCase("bmp", "BM")]
+        [TestCase("jpg", "\u00ff\u00d8")]
+        [TestCase("png", "\u0089PNG")]
+        [Category("QRCode")]
+        public void TestQrHelpersHonorOutputFormat(string format, string magic)
+        {
+            var now = new DateTime(2023, 4, 11, 18, 0, 0, DateTimeKind.Utc);
+            var outputs = new Dictionary<string, byte[]>
+            {
+                ["CalendarEvent"] = z.EncodeCalendarEvent(new Structures.CalendarEvent("Event", false, now, now.AddMinutes(30), "Room", "", "PUBLIC", "", 5, true), 200, null, format),
+                ["Contact"] = z.EncodeContact(new Structures.Contact("Jane Doe", new Structures.ComposedName("Jane", "Doe"), "ACME", "", "", "", "", "", "", "www.ac.me", ""), false, 200, null, format),
+                ["Email"] = z.EncodeEmail("jane@acme.com", 200, null, format),
+                ["Location"] = z.EncodeLocation("38.7", "-9.1", 200, null, format),
+                ["PhoneNumber"] = z.EncodePhoneNumber("555123", false, 200, null, format),
+                ["SMS"] = z.EncodeSMS("555123", "hi", 200, null, format),
+                ["Wifi"] = z.EncodeWifi(new Structures.Wifi("ssid", "pwd", "WPA", false, "", "", "", ""), 200, null, format),
+            };
+
+            foreach (var (name, bytes) in outputs)
+            {
+                var header = new string(bytes.Take(magic.Length).Select(b => (char)b).ToArray());
+                Assert.That(header, Is.EqualTo(magic), $"Encode{name} did not honor output format {format}");
+            }
         }
 
         private static bool IsGreen(SKColor c) => c.Green > 150 && c.Red < 100 && c.Blue < 100;

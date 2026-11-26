@@ -239,49 +239,49 @@ namespace AGV.ZXing
         {
             using var activity = Activity.Current?.Source.StartActivity("ZXing.EncodeCalendarEvent");
             _logger.LogInformation("Encoding calendar event with ZXing.\nCalendar Event: {0}", calendarEvent.ToString());
-            return Encode(calendarEvent.ToString(), "QR_CODE", size, size, 0, true, false, true, UTF8, null, null, overlayImage, outputFormat);
+            return Encode(calendarEvent.ToString(), "QR_CODE", size, size, 0, true, false, true, UTF8, null, null, overlayImage, outputFormat: outputFormat);
         }
 
         public byte[] EncodeContact(Contact contact, bool isMeCard, int size, byte[]? overlayImage = null, string outputFormat = "PNG")
         {
             using var activity = Activity.Current?.Source.StartActivity("ZXing.EncodeContact");
             _logger.LogInformation("Encoding contact with ZXing.\nContact: {0}", isMeCard?contact.ToMeCardString():contact.ToVCardString());
-            return Encode(isMeCard ? contact.ToMeCardString() : contact.ToVCardString(), "QR_CODE", size, size, 0, true, false, true, UTF8, null, null, overlayImage, outputFormat);
+            return Encode(isMeCard ? contact.ToMeCardString() : contact.ToVCardString(), "QR_CODE", size, size, 0, true, false, true, UTF8, null, null, overlayImage, outputFormat: outputFormat);
         }
 
         public byte[] EncodeEmail(string email, int size, byte[]? overlayImage = null, string outputFormat = "PNG")
         {
             using var activity = Activity.Current?.Source.StartActivity("ZXing.EncodeEmail");
             _logger.LogInformation("Encoding email with ZXing.\nEmail: {email}", email);
-            return Encode($"mailto:{email}", "QR_CODE", size, size, 0, true, false, true, UTF8, null, null, overlayImage, outputFormat);
+            return Encode($"mailto:{email}", "QR_CODE", size, size, 0, true, false, true, UTF8, null, null, overlayImage, outputFormat: outputFormat);
         }
 
         public byte[] EncodeLocation(string latitude, string longitude, int size, byte[]? overlayImage = null, string outputFormat = "PNG")
         {
             using var activity = Activity.Current?.Source.StartActivity("ZXing.EncodeLocation");
             _logger.LogInformation($"Encoding location with ZXing.\nLatitude: {latitude}, Longitude: {longitude}", latitude, longitude);
-            return Encode($"geo:{latitude},{longitude}", "QR_CODE", size, size, 0, true, false, true, UTF8, null, null, overlayImage, outputFormat);
+            return Encode($"geo:{latitude},{longitude}", "QR_CODE", size, size, 0, true, false, true, UTF8, null, null, overlayImage, outputFormat: outputFormat);
         }
 
         public byte[] EncodePhoneNumber(string phoneNumber, bool isFacetime, int size, byte[]? overlayImage = null, string outputFormat = "PNG")
         {
             using var activity = Activity.Current?.Source.StartActivity("ZXing.EncodePhoneNumber");
             _logger.LogInformation($"Encoding phone number with ZXing.\nPhone Number: {phoneNumber}, isFacetime: {isFacetime}", phoneNumber, isFacetime);
-            return Encode(isFacetime ? $"facetime:{phoneNumber}" : $"tel:{phoneNumber}", "QR_CODE", size, size, 0, true, false, true, UTF8, null, null, overlayImage, null, outputFormat);
+            return Encode(isFacetime ? $"facetime:{phoneNumber}" : $"tel:{phoneNumber}", "QR_CODE", size, size, 0, true, false, true, UTF8, null, null, overlayImage, outputFormat: outputFormat);
         }
 
         public byte[] EncodeSMS(string phoneNumber, string message, int size, byte[]? overlayImage = null, string outputFormat = "PNG")
         {
             using var activity = Activity.Current?.Source.StartActivity("ZXing.EncodeSMS");
             _logger.LogInformation($"Encoding SMS with ZXing.\nPhone Number: {phoneNumber}, Message: {message}", phoneNumber, message);
-            return Encode($"smsto:{phoneNumber}:{message}", "QR_CODE", size, size, 0, true, false, true, UTF8, null, null, overlayImage, outputFormat);
+            return Encode($"smsto:{phoneNumber}:{message}", "QR_CODE", size, size, 0, true, false, true, UTF8, null, null, overlayImage, outputFormat: outputFormat);
         }
 
         public byte[] EncodeWifi(Wifi wifi, int size, byte[]? overlayImage = null, string outputFormat = "PNG")
         {
             using var activity = Activity.Current?.Source.StartActivity("ZXing.EncodeWifi");
             _logger.LogInformation($"Encoding WiFi with ZXing.\nWiFi: {wifi.ToString()}", wifi.ToString());
-            return Encode(wifi.ToString(), "QR_CODE", size, size, 0, true, false, true, UTF8, null, null, overlayImage, outputFormat);
+            return Encode(wifi.ToString(), "QR_CODE", size, size, 0, true, false, true, UTF8, null, null, overlayImage, outputFormat: outputFormat);
         }
 
         protected static Metadata[] ConvertMetadata(IDictionary<ResultMetadataType, object> metadata)
