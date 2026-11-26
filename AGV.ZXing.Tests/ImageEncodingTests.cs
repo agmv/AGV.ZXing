@@ -114,6 +114,14 @@ namespace AGV.ZXing.Tests
             }
         }
 
+        [Test(Description = "Data that is not a supported image is rejected with a clear error")]
+        [Category("Decode")]
+        public void TestDecodeInvalidImage()
+        {
+            Assert.Throws<InvalidDataException>(() => z.Decode([1, 2, 3, 4, 5, 6, 7, 8], "QR_CODE"));
+            Assert.Throws<InvalidDataException>(() => z.DecodeMulti([1, 2, 3, 4, 5, 6, 7, 8], "QR_CODE"));
+        }
+
         private static bool IsGreen(SKColor c) => c.Green > 150 && c.Red < 100 && c.Blue < 100;
     }
 }

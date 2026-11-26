@@ -9,7 +9,17 @@ namespace AGV.ZXing
     {
         public static SKBitmap Decode(byte[] data)
         {
-            return SKBitmap.Decode(data) ?? throw new InvalidDataException("The provided data is not a supported image.");
+            SKBitmap? bitmap;
+            try
+            {
+                // Depending on the input, Skia either returns null or throws when it does not recognise the format.
+                bitmap = SKBitmap.Decode(data);
+            }
+            catch (ArgumentNullException)
+            {
+                bitmap = null;
+            }
+            return bitmap ?? throw new InvalidDataException("The provided data is not a supported image.");
         }
 
         /// <summary>Returns a copy of the bitmap rotated clockwise by the given angle, on a canvas that fits the result.</summary>
