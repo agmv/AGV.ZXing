@@ -90,7 +90,8 @@ namespace AGV.ZXing.Tests
         public void TestEncode_NotPureBarcode(string contents, string format, bool canDecode = true)
         {
             var bytes = z.Encode(contents, format, 300, 100, 10, false, false, false, "UTF-8", null, null, null, null);
-            var img = SixLabors.ImageSharp.Image.Load(new MemoryStream(bytes));
+            using var img = SkiaSharp.SKBitmap.Decode(bytes);
+            Assert.That(img, Is.Not.Null);
 #if DEBUG
             File.WriteAllBytes($"output/withlabel/{format}_label.png", bytes);
 #endif

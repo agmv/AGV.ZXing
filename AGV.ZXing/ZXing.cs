@@ -1,13 +1,9 @@
 using System.Reflection;
 using ZXing;
 using ZXing.Common;
-using ZXing.ImageSharp.Rendering;
-using SixLabors.ImageSharp;
-using SixLabors.ImageSharp.PixelFormats;
-using SixLabors.ImageSharp.Processing;
-using SixLabors.Fonts;
-using SixLabors.ImageSharp.Drawing;
-using SixLabors.ImageSharp.Drawing.Processing;
+using ZXing.SkiaSharp;
+using ZXing.SkiaSharp.Rendering;
+using SkiaSharp;
 using AGV.ZXing.Structures;
 using ZXing.Datamatrix.Encoder;
 using Microsoft.Extensions.Logging;
@@ -82,8 +78,7 @@ namespace AGV.ZXing
             {
                 reader.Options.PossibleFormats = decoders;
             }
-            using MemoryStream str = new(image);
-            using Image<Rgba32> img = Image.Load<Rgba32>(str);
+            using SKBitmap img = ImageUtils.Decode(image);
             var result = reader.Decode(img);
             if (result != null)
             {
@@ -92,7 +87,7 @@ namespace AGV.ZXing
                                     result.RawBytes,
                                     result.BarcodeFormat.ToString(),
                                     ConvertMetadata(result.ResultMetadata),
-                                    detectionImage ? GenerateMarksImage(result, img.Clone()) : null);
+                                    detectionImage ? GenerateMarksImage(result, img) : null);
             }
             return null;
         }
@@ -127,10 +122,8 @@ namespace AGV.ZXing
             {
                 reader.Options.PossibleFormats = decodersMulti;
             }
-            using MemoryStream ms = new (image);
-            using Image<Rgba32> img = Image.Load<Rgba32>(ms);
+            using SKBitmap img = ImageUtils.Decode(image);
             var result = reader.DecodeMultiple(img);
-            using Image<Rgba32>? clone = detectionImage ? img.Clone() : null;
             if (result != null)
             {
                 _logger.LogInformation($"Barcodes decoded ({0}). Formats: {1}",
@@ -139,7 +132,7 @@ namespace AGV.ZXing
                                             r.RawBytes,
                                             r.BarcodeFormat.ToString(),
                                             ConvertMetadata(r.ResultMetadata),
-                                            clone != null ? GenerateMarksImage(r, clone) : null));
+                                            detectionImage ? GenerateMarksImage(r, img) : null));
             }
 
             return null;
@@ -184,15 +177,16 @@ namespace AGV.ZXing
                 options.Hints.Add(EncodeHintType.DATA_MATRIX_SHAPE, forceShape == "square" ? SymbolShapeHint.FORCE_SQUARE : forceShape == "rectangle" ? SymbolShapeHint.FORCE_RECTANGLE : SymbolShapeHint.FORCE_NONE);
             }
 
-            var writer = new BarcodeWriter<SixLabors.ImageSharp.Formats.Png.PngFormat> { Format = bcFormat, Options = options };
+            var writer = new BarcodeWriterGeneric { Format = bcFormat, Options = options };
             var barcode = writer.Encode(contents);
-            var render = new ImageSharpRenderer<Rgba32>();
-            using Image<Rgba32> image = render.Render(barcode, bcFormat, contents);
+            var render = new SKBitmapRenderer();
+            // The label (if any) is drawn below with the OCR-B font, so the renderer must not add its own text.
+            SKBitmap image = render.Render(barcode, bcFormat, contents, new EncodingOptions { PureBarcode = true });
             _logger.LogInformation("Barcode image generated. Size: {0}x{1}", image.Width, image.Height);
 
             if (bcFormat == BarcodeFormat.QR_CODE && overlayImage != null && overlayImage.Length != 0)
             {
-                using Image overlay = Image.Load(new MemoryStream(overlayImage));
+                using SKBitmap overlay = ImageUtils.Decode(overlayImage);
                 _logger.LogInformation("Adding overlay to QR code. Overlay size: {0}x{1}, QR code size: {2}x{3}", overlay.Width, overlay.Height, image.Width, image.Height);
 
                 //Check overlay coverage on top of QR code. Too much may lead to barcode not being readable.
@@ -207,8 +201,7 @@ namespace AGV.ZXing
                 if (ecl == "L" && ratio > 0.07)
                     throw new Exception("With ErrorCorrectionLevel.L the maximum overlap of the QR code is 7%. Choose a smaller overlay image or a higher error correction level.");
 
-                var center = new Point((image.Width - overlay.Width) / 2, (image.Height - overlay.Height) / 2);
-                image.Mutate(x => x.DrawImage(overlay, center, 0.8f));
+                ImageUtils.DrawCentered(image, overlay, 0.8f);
             }
 
             if (!pureBarcode && pureBC.Contains(bcFormat))
@@ -218,48 +211,28 @@ namespace AGV.ZXing
 
                 if (s != null)
                 {
-                    var collection = new FontCollection();
-                    var family = collection.Add(s);
-                    var font = family.CreateFont(12, FontStyle.Regular);
-                    var o = new ResizeOptions
-                    {
-                        Mode = ResizeMode.BoxPad,
-                        PadColor = Color.White,
-                        Position = AnchorPositionMode.Top,
-                        Size = new Size(image.Width, (int)(image.Height + font.Size + 4))
-                    };
-                    var h = image.Height + 4;
-                    var w = image.Width;
-                    var textWidth = TextMeasurer.Measure(contents, new TextOptions(font)).Bounds.Width;
-                    var textOptions = new RichTextOptions(font) { Origin = new PointF(w / 2 - textWidth / 2, h) };
-                    image.Mutate(x => x.Resize(o).Paint(canvas => canvas.DrawText(textOptions, contents, Brushes.Solid(Color.Black), null)));
+                    using var typeface = SKTypeface.FromStream(s);
+                    using var font = new SKFont(typeface, 12);
+                    var textTop = image.Height + 4;
+                    var padded = ImageUtils.PadBottom(image, (int)(font.Size + 4));
+                    image.Dispose();
+                    image = padded;
+                    ImageUtils.DrawCenteredText(image, contents, font, textTop);
                 }
             }
 
-            using MemoryStream stream = new();
-            switch (outputFormat.ToLower())
+            using (image)
             {
-                case "gif":
-                    image.SaveAsGif(stream);
-                    break;
-                case "jpg":
-                    image.SaveAsJpeg(stream);
-                    break;
-                case "webp":
-                    image.SaveAsWebp(stream);
-                    break;
-                case "bmp":
-                    image.SaveAsBmp(stream);
-                    break;
-                case "png":
-                    image.SaveAsPng(stream);
-                    break;
-                default: {
-                    _logger.LogError("Unsupported output format: {0}", outputFormat);
-                    throw new Exception("Unsupported format");
+                try
+                {
+                    return ImageUtils.Encode(image, outputFormat);
+                }
+                catch (Exception e)
+                {
+                    _logger.LogError("Unable to encode image as {0}: {1}", outputFormat, e.Message);
+                    throw;
                 }
             }
-            return stream.ToArray();
         }
 
         public byte[] EncodeCalendarEvent(CalendarEvent calendarEvent, int size, byte[]? overlayImage = null, string outputFormat = "PNG")
@@ -327,51 +300,46 @@ namespace AGV.ZXing
             return [.. l];
         }
 
-        protected static byte[]? GenerateMarksImage(Result result, Image<Rgba32> img)
+        protected static byte[]? GenerateMarksImage(Result result, SKBitmap source)
         {
             using var activity = Activity.Current?.Source.StartActivity("ZXing.GenerateMarksImage");
             if (result.ResultPoints.Length > 1)
             {
-                using MemoryStream stream = new();
-
-                var rotated = false;
-                // Rotate if needed
-                if (Int32.TryParse(result.ResultMetadata[ResultMetadataType.ORIENTATION].ToString(), out int angle))
+                // Work on a copy so the decoded image is left untouched.
+                SKBitmap img = source.Copy();
+                try
                 {
-                    img.Mutate(x => x.Rotate(-angle));
-                    rotated = true;
+                    var rotated = false;
+                    // Rotate if needed
+                    if (result.ResultMetadata.TryGetValue(ResultMetadataType.ORIENTATION, out var orientation)
+                        && Int32.TryParse(orientation?.ToString(), out int angle))
+                    {
+                        var r = ImageUtils.Rotate(img, -angle);
+                        img.Dispose();
+                        img = r;
+                        rotated = true;
+                    }
+                    else
+                    {
+                        angle = 0;
+                    }
+
+                    var points = result.ResultPoints.Select(x => new SKPoint(x.X, x.Y)).ToList();
+                    ImageUtils.DrawMarks(img, points);
+
+                    if (rotated)
+                    {
+                        var r = ImageUtils.Rotate(img, angle);
+                        img.Dispose();
+                        img = r;
+                    }
+
+                    return ImageUtils.Encode(img, "png");
                 }
-
-                var points = result.ResultPoints.ToList().ConvertAll(new Converter<ResultPoint, PointF>(x => new PointF(x.X, x.Y)));
-                var pen = Pens.Solid(Color.LimeGreen, 2);
-
-                switch (points.Count)
+                finally
                 {
-                    case 2:
-                        img.Mutate(x => x.Paint(canvas => canvas.DrawLine(pen, [.. points])));
-                        break;
-                    case 4:
-                        img.Mutate(x => x.Paint(canvas => canvas.Draw(pen, new Polygon([.. points]))));
-                        break;
-                    default:
-                        if (points.Count % 2 == 0)
-                        {
-                            for (int i = 0; i < points.Count; i += 2)
-                            {
-                                var p = new PointF[] {
-                                    points[i], points[i+1]//, points[i+2], points[i+3]
-                                };
-                                img.Mutate(x => x.Paint(canvas => canvas.DrawLine(pen, p)));
-                            }
-                        }
-                        break;
+                    img.Dispose();
                 }
-
-                if (rotated)
-                    img.Mutate(x => x.Rotate(angle));
-
-                img.SaveAsPng(stream);
-                return stream.ToArray();
             }
             return null;
         }
